@@ -399,7 +399,7 @@ export class MesDemarches implements INodeType {
 				},
 				default: '',
 				placeholder: 'Nouvelle valeur (voir formats ci-dessous)',
-				description: 'Nouvelle valeur pour l\'annotation sélectionnée. Formats acceptés: • Liste déroulante: saisir exactement une des valeurs proposées • Texte: saisir n\'importe quel texte • Entier: nombre entier (ex: 123) • Date: YYYY-MM-DD (ex: 2024-12-31) • Date-heure: YYYY-MM-DDTHH:MM:SS (ex: 2024-12-31T14:30:00) • Case à cocher: true, false, 1, 0 • Laissez vide pour effacer la valeur.',
+				description: 'Nouvelle valeur pour l\'annotation sélectionnée. Formats acceptés: • Liste déroulante: saisir exactement une des valeurs proposées • Texte: saisir n\'importe quel texte • Entier: nombre entier (ex: 123) • Nombre décimal: nombre avec décimales (ex: 123.45) • Date: YYYY-MM-DD (ex: 2024-12-31) • Date-heure: YYYY-MM-DDTHH:MM:SS (ex: 2024-12-31T14:30:00) • Case à cocher: true, false, 1, 0 • Laissez vide pour effacer la valeur.',
 			},
 			// Paramètres spécifiques pour modifierStatutDossier
 			{
@@ -729,6 +729,8 @@ export class MesDemarches implements INodeType {
 						'textarea',
 						'drop_down_list',
 						'integer',
+						'integer_number',
+						'decimal_number',
 						'date',
 						'datetime',
 						'checkbox',
@@ -1583,10 +1585,7 @@ async function envoyerMessage(this: IExecuteFunctions, itemIndex: number): Promi
 	// Convertir le numéro de dossier en ID GraphQL
 	const dossierId = numberToGraphQLId('Dossier', dossierNumber);
 
-	// 1. Valider que le dossier appartient à la démarche
-	await validateDossierBelongsToDemarche.call(this, dossierNumber, demarcheNumber);
-
-	// 2. Résoudre l'instructeur ID depuis la démarche
+	// Résoudre l'instructeur ID depuis la démarche
 	const instructeurId = await resolveInstructeurIdFromDemarche.call(
 		this,
 		instructeurIdOrEmail,
@@ -1631,17 +1630,14 @@ async function modifierAnnotation(this: IExecuteFunctions, itemIndex: number): P
 	// Convertir le numéro de dossier en ID GraphQL
 	const dossierId = numberToGraphQLId('Dossier', dossierNumber);
 
-	// 1. Valider que le dossier appartient à la démarche
-	await validateDossierBelongsToDemarche.call(this, dossierNumber, demarcheNumber);
-
-	// 2. Résoudre l'instructeur ID (peut être un ID ou un email)
+	// Résoudre l'instructeur ID (peut être un ID ou un email)
 	const instructeurId = await resolveInstructeurIdFromDemarche.call(
 		this,
 		instructeurIdOrEmail,
 		demarcheNumber,
 	);
 
-	// 3. Récupérer le type d'annotation et son ID depuis la démarche
+	// Récupérer le type d'annotation et son ID depuis la démarche
 	const annotationInfo = await getAnnotationInfoFromDemarche.call(
 		this,
 		annotationIdOrName,
@@ -1672,6 +1668,7 @@ async function modifierAnnotation(this: IExecuteFunctions, itemIndex: number): P
 			inputType = 'DossierModifierAnnotationTextInput';
 			break;
 		case 'integer':
+		case 'integer_number':
 			value = parseInt(annotationValue, 10);
 			if (isNaN(value)) {
 				throw new NodeOperationError(
@@ -1681,6 +1678,17 @@ async function modifierAnnotation(this: IExecuteFunctions, itemIndex: number): P
 			}
 			mutationName = 'dossierModifierAnnotationIntegerNumber';
 			inputType = 'DossierModifierAnnotationIntegerNumberInput';
+			break;
+		case 'decimal_number':
+			value = parseFloat(annotationValue);
+			if (isNaN(value)) {
+				throw new NodeOperationError(
+					this.getNode(),
+					`Valeur "${annotationValue}" invalide pour une annotation de type nombre décimal`,
+				);
+			}
+			mutationName = 'dossierModifierAnnotationDecimalNumber';
+			inputType = 'DossierModifierAnnotationDecimalNumberInput';
 			break;
 		case 'date':
 			if (annotationValue) {
@@ -1915,10 +1923,7 @@ async function modifierStatutDossier(this: IExecuteFunctions, itemIndex: number)
 	// Convertir le numéro de dossier en ID GraphQL
 	const dossierId = numberToGraphQLId('Dossier', dossierNumber);
 
-	// 1. Valider que le dossier appartient à la démarche
-	await validateDossierBelongsToDemarche.call(this, dossierNumber, demarcheNumber);
-
-	// 2. Résoudre l'instructeur ID depuis la démarche
+	// Résoudre l'instructeur ID depuis la démarche
 	const instructeurId = await resolveInstructeurIdFromDemarche.call(
 		this,
 		instructeurIdOrEmail,
@@ -2167,64 +2172,7 @@ async function executePasserEnInstruction(
 	return await makeGraphQLMutation.call(this, mutation, variables, 'PasserEnInstruction');
 }
 
-// Nouvelles fonctions utilitaires pour modifierAnnotation
-
-async function validateDossierBelongsToDemarche(
-	this: IExecuteFunctions,
-	dossierNumber: number,
-	demarcheNumber: number,
-): Promise<void> {
-	const query = `
-		query ValidateDossierDemarche($dossierNumber: Int!) {
-			dossier(number: $dossierNumber) {
-				id
-				demarche {
-					number
-				}
-			}
-		}
-	`;
-
-	const variables = { dossierNumber };
-	const credentials = await this.getCredentials('mesDemarchesApi');
-
-	const options: IRequestOptions = {
-		method: 'POST',
-		headers: {
-			'Content-Type': 'application/json',
-			Authorization: `Bearer ${credentials.apiToken}`,
-		},
-		uri: `${credentials.server}/api/v2/graphql`,
-		body: {
-			query,
-			variables,
-		},
-		json: true,
-	};
-
-	const response = await this.helpers.request(options);
-
-	if (response.errors) {
-		throw new NodeOperationError(
-			this.getNode(),
-			`Erreur lors de la vérification du dossier: ${
-				response.errors[0]?.message || 'Erreur inconnue'
-			}`,
-		);
-	}
-
-	const dossier = response.data?.dossier;
-	if (!dossier) {
-		throw new NodeOperationError(this.getNode(), `Dossier ${dossierNumber} non trouvé`);
-	}
-
-	if (dossier.demarche.number !== demarcheNumber) {
-		throw new NodeOperationError(
-			this.getNode(),
-			`Le dossier ${dossierNumber} n'appartient pas à la démarche ${demarcheNumber} (appartient à la démarche ${dossier.demarche.number})`,
-		);
-	}
-}
+// Fonctions utilitaires pour les opérations
 
 async function resolveInstructeurIdFromDemarche(
 	this: IExecuteFunctions,
