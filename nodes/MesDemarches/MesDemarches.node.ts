@@ -1662,20 +1662,13 @@ async function makeStoredQueryRequest(
 			fallback: fallbackErrors.length,
 		});
 
-		// Si on a des données exploitables malgré les erreurs, continuer
-		if (response.data) {
-			// Retourner les données avec les erreurs non-injectables
-			return {
-				...response,
-				partialErrors: fallbackErrors.length > 0 ? fallbackErrors : undefined,
-			};
-		}
-
-		// Si pas de données du tout, c'est une vraie erreur
-		throw new NodeOperationError(
-			this.getNode(),
-			`Erreur GraphQL: ${response.errors.map((e: any) => e.message).join(', ')}`,
-		);
+		// Toujours retourner la réponse avec les erreurs, même si data est null
+		// Les fonctions appelantes (getDossier, getDemarche) décideront si c'est
+		// un error item ou un vrai throw
+		return {
+			...response,
+			partialErrors: fallbackErrors.length > 0 ? fallbackErrors : undefined,
+		};
 	}
 
 	return response;
