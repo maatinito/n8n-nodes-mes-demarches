@@ -74,11 +74,11 @@ describe('MesDemarches Node', () => {
 			expect(modifiedSinceProperty?.default).toBe('last_run');
 		});
 
-		it('should have state parameter for listDossiers', () => {
-			const stateProperty = node.description.properties?.find(p => p.name === 'state');
-			
-			expect(stateProperty).toBeDefined();
-			expect(stateProperty?.displayOptions?.show?.operation).toEqual(['listDossiers']);
+		it('should have states parameter for listDossiers', () => {
+			const statesProperty = node.description.properties?.find(p => p.name === 'states');
+
+			expect(statesProperty).toBeDefined();
+			expect(statesProperty?.displayOptions?.show?.operation).toEqual(['listDossiers']);
 		});
 
 		it('should have includeOptions parameter for both listDossiers and getDossier', () => {
@@ -125,18 +125,17 @@ describe('MesDemarches Node', () => {
 	});
 
 	describe('State Options Sorting', () => {
-		it('should have state options in alphabetical order', () => {
-			const stateProperty = node.description.properties?.find(p => p.name === 'state');
-			const stateOptions = stateProperty?.options?.map((opt: any) => opt.name);
-			
+		it('should have states options in alphabetical order', () => {
+			const statesProperty = node.description.properties?.find(p => p.name === 'states');
+			const statesOptions = statesProperty?.options?.map((opt: any) => opt.name);
+
 			// Vérifier que les options sont triées alphabétiquement
-			expect(stateOptions).toEqual([
+			expect(statesOptions).toEqual([
 				'Accepté',
-				'Classé Sans Suite', 
+				'Classé Sans Suite',
 				'En Construction',
 				'En Instruction',
 				'Refusé',
-				'Tous Les États'
 			]);
 		});
 	});

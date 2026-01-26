@@ -1215,6 +1215,25 @@ async function handleListDossiersExecution(
 			for (const state of statesToProcess) {
 				const batchResult = await getPagedDossiers.call(this, i, undefined, state);
 
+				// Si erreurs partielles non-injectables, créer un item de warning
+				if (batchResult.partialErrors && batchResult.partialErrors.length > 0) {
+					returnData.push({
+						json: {
+							_type: 'graphql_partial_errors',
+							_warning:
+								'Erreurs GraphQL partielles : certains champs inaccessibles (permissions)',
+							errors: batchResult.partialErrors.map((err: any) => ({
+								message: err.message,
+								path: err.path?.join(' > '),
+								extensions: err.extensions,
+							})),
+							dossiers_count: batchResult.dossiers.length,
+							info: 'Les dossiers ci-dessous contiennent les données accessibles. Vérifiez les champs _graphqlErrors sur chaque dossier pour voir les erreurs spécifiques.',
+						},
+						pairedItem: { item: i },
+					});
+				}
+
 				batchResult.dossiers.forEach((dossier: any) => {
 					returnData.push({
 						json: dossier,
@@ -1257,6 +1276,7 @@ async function getPagedDossiers(
 	nextCursor?: string;
 	pageSize: number;
 	totalProcessed?: number;
+	partialErrors?: any[];
 }> {
 	const demarcheNumber = this.getNodeParameter('demarcheNumber', itemIndex) as number;
 	const modifiedSince = this.getNodeParameter('modifiedSince', itemIndex) as string;
@@ -1337,6 +1357,7 @@ async function getPagedDossiers(
 		hasMore: pageInfo.hasNextPage,
 		nextCursor: pageInfo.endCursor,
 		pageSize,
+		partialErrors: response.partialErrors, // Propager les erreurs non-injectables
 	};
 }
 
@@ -1418,7 +1439,18 @@ async function getDossier(this: IExecuteFunctions, itemIndex: number): Promise<a
 	}
 
 	const dossier = response.data.dossier;
-	return transformDossierData(dossier, 'original', outputFormat);
+	const transformedDossier = transformDossierData(dossier, 'original', outputFormat);
+
+	// Si erreurs partielles non-injectables, les ajouter au dossier
+	if (response.partialErrors && response.partialErrors.length > 0) {
+		transformedDossier._partialErrors = response.partialErrors.map((err: any) => ({
+			message: err.message,
+			path: err.path?.join(' > '),
+			extensions: err.extensions,
+		}));
+	}
+
+	return transformedDossier;
 }
 
 function transformDossierData(
@@ -1518,6 +1550,49 @@ function formatAttributeName(label: string, format: string): string {
 		.substring(0, 50); // Limiter la longueur
 }
 
+// Fonction utilitaire pour injecter les erreurs GraphQL dans les données
+function injectGraphQLErrors(response: any): { injected: number; fallbackErrors: any[] } {
+	if (!response.errors) return { injected: 0, fallbackErrors: [] };
+
+	const fallbackErrors: any[] = [];
+	let injected = 0;
+
+	for (const error of response.errors) {
+		const path = error.path;
+
+		// Erreurs sans path ou au niveau racine → fallback
+		if (!path || path.length <= 1) {
+			fallbackErrors.push(error);
+			continue;
+		}
+
+		// Naviguer jusqu'au parent du champ en erreur
+		try {
+			let current = response.data;
+			for (let i = 0; i < path.length - 1; i++) {
+				current = current[path[i]];
+				if (!current) throw new Error('Path broken');
+			}
+
+			// Ajouter _graphqlErrors au parent
+			if (!current._graphqlErrors) {
+				current._graphqlErrors = [];
+			}
+			current._graphqlErrors.push({
+				field: path[path.length - 1],
+				message: error.message,
+				fullPath: path.join(' > '),
+			});
+			injected++;
+		} catch {
+			// Si on ne peut pas injecter (path cassé), fallback
+			fallbackErrors.push(error);
+		}
+	}
+
+	return { injected, fallbackErrors };
+}
+
 // Fonction pour les requêtes stockées optimisées
 async function makeStoredQueryRequest(
 	this: IExecuteFunctions,
@@ -1560,11 +1635,31 @@ async function makeStoredQueryRequest(
 	console.log('📥 [DEBUG] Stored Query Response:', {
 		hasData: !!response.data,
 		hasErrors: !!response.errors,
-		errors: response.errors,
+		errorCount: response.errors?.length || 0,
 		dataKeys: response.data ? Object.keys(response.data) : [],
 	});
 
+	// Gérer les erreurs GraphQL partielles
 	if (response.errors) {
+		// Injecter les erreurs dans les données quand c'est possible
+		const { injected, fallbackErrors } = injectGraphQLErrors(response);
+
+		console.log('⚠️  [DEBUG] GraphQL Partial Errors:', {
+			total: response.errors.length,
+			injected,
+			fallback: fallbackErrors.length,
+		});
+
+		// Si on a des données exploitables malgré les erreurs, continuer
+		if (response.data) {
+			// Retourner les données avec les erreurs non-injectables
+			return {
+				...response,
+				partialErrors: fallbackErrors.length > 0 ? fallbackErrors : undefined,
+			};
+		}
+
+		// Si pas de données du tout, c'est une vraie erreur
 		throw new NodeOperationError(
 			this.getNode(),
 			`Erreur GraphQL: ${response.errors.map((e: any) => e.message).join(', ')}`,
