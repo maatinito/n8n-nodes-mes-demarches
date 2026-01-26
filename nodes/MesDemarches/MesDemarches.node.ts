@@ -1391,11 +1391,17 @@ async function getDemarche(this: IExecuteFunctions, itemIndex: number): Promise<
 
 	const response = await makeStoredQueryRequest.call(this, 'ds-query-v2', 'getDemarche', variables);
 
+	// Si la démarche n'existe pas ou n'est pas accessible, retourner un item d'erreur
 	if (!response.data?.demarche) {
-		throw new NodeOperationError(
-			this.getNode(),
-			`Démarche ${demarcheNumber} non trouvée ou non accessible`,
-		);
+		return {
+			_error: true,
+			_errorType: 'not_found',
+			operation: 'getDemarche',
+			requestedNumber: demarcheNumber,
+			message: `Démarche ${demarcheNumber} non trouvée ou non accessible`,
+			graphqlErrors: response.errors || [],
+			timestamp: new Date().toISOString(),
+		};
 	}
 
 	return response.data.demarche;
@@ -1431,11 +1437,17 @@ async function getDossier(this: IExecuteFunctions, itemIndex: number): Promise<a
 
 	const response = await makeStoredQueryRequest.call(this, 'ds-query-v2', 'getDossier', variables);
 
+	// Si le dossier n'existe pas ou n'est pas accessible, retourner un item d'erreur
 	if (!response.data?.dossier) {
-		throw new NodeOperationError(
-			this.getNode(),
-			`Dossier ${dossierNumber} non trouvé ou non accessible`,
-		);
+		return {
+			_error: true,
+			_errorType: 'not_found',
+			operation: 'getDossier',
+			requestedNumber: dossierNumber,
+			message: `Dossier ${dossierNumber} non trouvé ou non accessible`,
+			graphqlErrors: response.errors || [],
+			timestamp: new Date().toISOString(),
+		};
 	}
 
 	const dossier = response.data.dossier;

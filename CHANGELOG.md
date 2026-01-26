@@ -5,6 +5,25 @@ Toutes les modifications notables de ce projet seront documentées dans ce fichi
 Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/),
 et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 
+## [0.6.0] - 2026-01-25
+
+### Added
+- **Error as Data pattern** : Les opérations `getDossier` et `getDemarche` retournent maintenant des items d'erreur au lieu de throw quand la ressource n'existe pas
+  - Permet le routing conditionnel dans les workflows (IF nodes)
+  - Les items d'erreur contiennent : `_error: true`, `_errorType`, `operation`, `requestedNumber`, `message`, `graphqlErrors`, `timestamp`
+  - Les workflows peuvent filtrer, router et retry les erreurs de manière granulaire
+  - Les mutations continuent à throw (envoyerMessage, modifierAnnotation, modifierStatutDossier)
+  - Thanks to **Chris** for the architectural direction
+
+### Changed
+- `getDossier()` : retourne item d'erreur au lieu de throw quand dossier non trouvé/inaccessible
+- `getDemarche()` : retourne item d'erreur au lieu de throw quand démarche non trouvée/inaccessible
+
+### Tests
+- 8 nouveaux tests pour le pattern Error as Data
+- Test de workflow integration (IF node filtering, routing by error type, retry logic)
+- 32 tests au total, tous passing
+
 ## [0.5.1] - 2026-01-25
 
 ### Fixed
@@ -85,6 +104,7 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 - Synchronisation intelligente avec état persistant
 - Support des formats simplifié et complet
 
+[0.6.0]: https://github.com/maatinito/n8n-nodes-mes-demarches/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/maatinito/n8n-nodes-mes-demarches/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/maatinito/n8n-nodes-mes-demarches/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/maatinito/n8n-nodes-mes-demarches/compare/v0.3.0...v0.4.0
