@@ -5,6 +5,16 @@ Toutes les modifications notables de ce projet seront documentées dans ce fichi
 Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/),
 et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 
+## [0.6.1] - 2026-01-25
+
+### Fixed
+- **Bug critique dans makeStoredQueryRequest** : La fonction throwait encore une exception quand `response.data` était `null`, empêchant le pattern Error as Data de fonctionner correctement
+  - Avant : `getDossier(999999)` → NodeOperationError thrown (même avec Error as Data)
+  - Après : `getDossier(999999)` → retourne error item avec `_error: true`
+  - La réponse est maintenant toujours retournée (même avec `data: null`) et les fonctions appelantes décident de créer un error item ou throw
+  - Les mutations (`envoyerMessage`, `modifierAnnotation`, `modifierStatutDossier`) ne sont PAS affectées - elles utilisent `makeMutationRequest()` qui continue à throw
+  - Thanks to **Chris** for testing and bug report
+
 ## [0.6.0] - 2026-01-25
 
 ### Added
@@ -104,6 +114,7 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 - Synchronisation intelligente avec état persistant
 - Support des formats simplifié et complet
 
+[0.6.1]: https://github.com/maatinito/n8n-nodes-mes-demarches/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/maatinito/n8n-nodes-mes-demarches/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/maatinito/n8n-nodes-mes-demarches/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/maatinito/n8n-nodes-mes-demarches/compare/v0.4.0...v0.5.0
