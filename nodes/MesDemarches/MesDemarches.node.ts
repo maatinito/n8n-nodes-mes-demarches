@@ -1482,15 +1482,46 @@ function transformDossierData(
 
 			dossier.champs.forEach((champ: any) => {
 				const key = formatAttributeName(champ.label, attributeFormat);
-				// Objet complet indexé par libellé pour drag & drop fiable
-				champsObject[key] = {
-					id: champ.id,
-					label: champ.label,
-					type: champ.__typename,
-					value: champ.stringValue || champ.value,
-					stringValue: champ.stringValue,
-					...champ, // Toutes les autres propriétés GraphQL
-				};
+
+				// Traitement spécial pour les blocs répétables
+				if (champ.__typename === 'RepetitionChamp' && champ.rows) {
+					const transformedRows = champ.rows.map((row: any) => {
+						if (!row.champs) return {};
+
+						const rowObject: any = {};
+						row.champs.forEach((subChamp: any) => {
+							const subKey = formatAttributeName(subChamp.label, attributeFormat);
+							rowObject[subKey] = {
+								id: subChamp.id,
+								label: subChamp.label,
+								type: subChamp.__typename,
+								value: subChamp.stringValue || subChamp.value,
+								stringValue: subChamp.stringValue,
+								...subChamp,
+							};
+						});
+						return rowObject;
+					});
+
+					champsObject[key] = {
+						id: champ.id,
+						label: champ.label,
+						type: champ.__typename,
+						rows: transformedRows,
+						...champ,
+					};
+				} else {
+					// Objet complet indexé par libellé pour drag & drop fiable
+					champsObject[key] = {
+						id: champ.id,
+						label: champ.label,
+						type: champ.__typename,
+						value: champ.stringValue || champ.value,
+						stringValue: champ.stringValue,
+						...champ, // Toutes les autres propriétés GraphQL
+					};
+				}
+
 				// Array pour itération si nécessaire
 				champsArray.push(champsObject[key]);
 			});
@@ -1505,15 +1536,46 @@ function transformDossierData(
 
 			dossier.annotations.forEach((annotation: any) => {
 				const key = formatAttributeName(annotation.label, attributeFormat);
-				// Objet complet indexé par libellé pour drag & drop fiable
-				annotationsObject[key] = {
-					id: annotation.id,
-					label: annotation.label,
-					type: annotation.__typename,
-					value: annotation.stringValue || annotation.value,
-					stringValue: annotation.stringValue,
-					...annotation, // Toutes les autres propriétés GraphQL
-				};
+
+				// Traitement spécial pour les blocs répétables
+				if (annotation.__typename === 'RepetitionChamp' && annotation.rows) {
+					const transformedRows = annotation.rows.map((row: any) => {
+						if (!row.champs) return {};
+
+						const rowObject: any = {};
+						row.champs.forEach((subChamp: any) => {
+							const subKey = formatAttributeName(subChamp.label, attributeFormat);
+							rowObject[subKey] = {
+								id: subChamp.id,
+								label: subChamp.label,
+								type: subChamp.__typename,
+								value: subChamp.stringValue || subChamp.value,
+								stringValue: subChamp.stringValue,
+								...subChamp,
+							};
+						});
+						return rowObject;
+					});
+
+					annotationsObject[key] = {
+						id: annotation.id,
+						label: annotation.label,
+						type: annotation.__typename,
+						rows: transformedRows,
+						...annotation,
+					};
+				} else {
+					// Objet complet indexé par libellé pour drag & drop fiable
+					annotationsObject[key] = {
+						id: annotation.id,
+						label: annotation.label,
+						type: annotation.__typename,
+						value: annotation.stringValue || annotation.value,
+						stringValue: annotation.stringValue,
+						...annotation, // Toutes les autres propriétés GraphQL
+					};
+				}
+
 				// Array pour itération si nécessaire
 				annotationsArray.push(annotationsObject[key]);
 			});
@@ -1530,7 +1592,24 @@ function transformDossierData(
 		const champsObject: any = {};
 		dossier.champs.forEach((champ: any) => {
 			const key = formatAttributeName(champ.label, attributeFormat);
-			champsObject[key] = champ.stringValue || champ.value;
+
+			// Traitement spécial pour les blocs répétables
+			if (champ.__typename === 'RepetitionChamp' && champ.rows) {
+				const transformedRows = champ.rows.map((row: any) => {
+					if (!row.champs) return {};
+
+					const rowObject: any = {};
+					row.champs.forEach((subChamp: any) => {
+						const subKey = formatAttributeName(subChamp.label, attributeFormat);
+						rowObject[subKey] = subChamp.stringValue || subChamp.value;
+					});
+					return rowObject;
+				});
+
+				champsObject[key] = transformedRows;
+			} else {
+				champsObject[key] = champ.stringValue || champ.value;
+			}
 		});
 		transformed.champs = champsObject;
 	}
@@ -1540,7 +1619,24 @@ function transformDossierData(
 		const annotationsObject: any = {};
 		dossier.annotations.forEach((annotation: any) => {
 			const key = formatAttributeName(annotation.label, attributeFormat);
-			annotationsObject[key] = annotation.stringValue || annotation.value;
+
+			// Traitement spécial pour les blocs répétables
+			if (annotation.__typename === 'RepetitionChamp' && annotation.rows) {
+				const transformedRows = annotation.rows.map((row: any) => {
+					if (!row.champs) return {};
+
+					const rowObject: any = {};
+					row.champs.forEach((subChamp: any) => {
+						const subKey = formatAttributeName(subChamp.label, attributeFormat);
+						rowObject[subKey] = subChamp.stringValue || subChamp.value;
+					});
+					return rowObject;
+				});
+
+				annotationsObject[key] = transformedRows;
+			} else {
+				annotationsObject[key] = annotation.stringValue || annotation.value;
+			}
 		});
 		transformed.annotations = annotationsObject;
 	}
