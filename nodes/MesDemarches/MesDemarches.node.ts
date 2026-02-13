@@ -1134,20 +1134,13 @@ async function checkErrorWorkflowWarning(
 	return null;
 }
 
-async function updateSinceFromProcessedDossiers(
+async function updateSinceTimestamp(
 	demarcheNumber: number,
-	dossiers: any[],
+	newestTimestamp: string,
 	modifiedSince: string,
 ): Promise<void> {
-	if (dossiers.length === 0) return;
-
-	// Avec ORDER ASC : prendre le plus récent des dossiers traités
-	const newestTimestamp = Math.max(
-		...dossiers.map((d) => new Date(d.dateDerniereModification).getTime()),
-	);
-
 	// Prochain since = plus récent + 1 seconde
-	const nextSince = new Date(newestTimestamp + 1000).toISOString();
+	const nextSince = new Date(new Date(newestTimestamp).getTime() + 1000).toISOString();
 
 	const stateFile = path.join(os.homedir(), '.n8n', 'mes-demarches-sync.json');
 
@@ -1194,12 +1187,12 @@ async function handleListDossiersExecution(
 ): Promise<INodeExecutionData[][]> {
 	const returnData: INodeExecutionData[] = [];
 	let allSuccess = true;
-	let processedDossiers: any[] = [];
-	let demarcheNumber: number;
+	// Tracker uniquement le timestamp le plus récent par démarche (pas les dossiers)
+	const newestTimestampByDemarche = new Map<number, string>();
 
 	for (let i = 0; i < items.length; i++) {
 		try {
-			demarcheNumber = this.getNodeParameter('demarcheNumber', i) as number;
+			const demarcheNumber = this.getNodeParameter('demarcheNumber', i) as number;
 			const states = this.getNodeParameter('states', i) as string[];
 
 			// Vérifier et afficher le warning si nécessaire
@@ -1234,14 +1227,21 @@ async function handleListDossiersExecution(
 					});
 				}
 
-				batchResult.dossiers.forEach((dossier: any) => {
+				for (const dossier of batchResult.dossiers) {
 					returnData.push({
 						json: dossier,
 						pairedItem: { item: i },
 					});
-				});
 
-				processedDossiers.push(...batchResult.dossiers);
+					// Mettre à jour le timestamp le plus récent pour cette démarche
+					const ts = dossier.dateDerniereModification;
+					if (ts) {
+						const current = newestTimestampByDemarche.get(demarcheNumber);
+						if (!current || ts > current) {
+							newestTimestampByDemarche.set(demarcheNumber, ts);
+						}
+					}
+				}
 			}
 		} catch (error) {
 			allSuccess = false;
@@ -1256,10 +1256,12 @@ async function handleListDossiersExecution(
 		}
 	}
 
-	// SAUVEGARDER UNIQUEMENT si tout s'est bien passé
-	if (allSuccess && processedDossiers.length > 0) {
+	// SAUVEGARDER UNIQUEMENT si tout s'est bien passé — pour CHAQUE démarche
+	if (allSuccess && newestTimestampByDemarche.size > 0) {
 		const modifiedSince = this.getNodeParameter('modifiedSince', 0) as string;
-		await updateSinceFromProcessedDossiers(demarcheNumber!, processedDossiers, modifiedSince);
+		for (const [demarcheNumber, newestTimestamp] of newestTimestampByDemarche) {
+			await updateSinceTimestamp(demarcheNumber, newestTimestamp, modifiedSince);
+		}
 	}
 
 	return [returnData]; // Une seule sortie
