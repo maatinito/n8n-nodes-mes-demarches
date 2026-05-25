@@ -5,6 +5,22 @@ Toutes les modifications notables de ce projet seront documentées dans ce fichi
 Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/),
 et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 
+## [0.8.0] - 2026-05-25
+
+### Changed (BREAKING)
+- **Sortie `outputFormat: complete` allégée** : la taille du JSON sérialisé est réduite d'environ 50 %. Motivation : en mode debug, n8n persiste l'output de chaque nœud sur le serveur, ce qui faisait passer un nœud `listDossiers` de 0,1 s d'exécution à 3-10 s de sauvegarde dès une cinquantaine de dossiers.
+  - **Suppression de `dossier.champsArray` et `dossier.annotationsArray`** : ces arrays dupliquaient le contenu déjà disponible via `dossier.champs` / `dossier.annotations` (hash indexé par label).
+  - **Réordonnancement du spread** dans chaque entrée : `id`, `label`, `stringValue`, `__typename`, `champDescriptorId` ne sont plus dupliqués.
+  - Les clés exposées dans chaque entrée restent les mêmes : `id`, `label`, `type`, `value`, `stringValue`, `__typename`, `champDescriptorId`, `updatedAt`, `prefilled`, plus les champs spécifiques au type.
+
+### Fixed
+- **Bug `RepetitionChamp` en mode `complete`** : les rows transformées (hash par label) étaient calculées puis écrasées par les rows brutes GraphQL à cause d'un `...champ` mal placé. Désormais `champs[key].rows[i]` est bien un objet indexé par label de sous-champ (et chaque sous-champ a ses alias `type` et `value`). Les workflows qui consommaient les rows brutes doivent être adaptés.
+- **Null guard sur `modifierAnnotation`** : les paramètres `demarcheNumber`, `dossierNumber`, `instructeurIdOrEmail`, `annotationIdOrName` et `annotationValue` sont validés en début d'opération. Si une expression n8n résout à `null`/`undefined`/chaîne vide, on lève maintenant une `NodeOperationError` claire en français au lieu du `TypeError: Cannot read properties of null (reading 'includes')` opaque.
+
+### Migration
+- Si un workflow itérait sur `$json.champsArray` ou `$json.annotationsArray` : remplacer par `Object.values($json.champs)` / `Object.values($json.annotations)`.
+- Si un workflow consommait `$json.champs["Mon Bloc"].rows[0].champs` (array brut) en mode `complete` : remplacer par `$json.champs["Mon Bloc"].rows[0]["Nom du sous-champ"]` (accès direct par label).
+
 ## [0.6.1] - 2026-01-25
 
 ### Fixed

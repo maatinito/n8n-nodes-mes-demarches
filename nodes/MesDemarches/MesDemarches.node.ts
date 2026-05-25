@@ -1467,7 +1467,7 @@ async function getDossier(this: IExecuteFunctions, itemIndex: number): Promise<a
 	return transformedDossier;
 }
 
-function transformDossierData(
+export function transformDossierData(
 	dossier: any,
 	attributeFormat: string = 'original',
 	outputFormat: string = 'simplified',
@@ -1480,12 +1480,10 @@ function transformDossierData(
 		// Format complet : objets GraphQL complets indexés par libellé formaté
 		if (dossier.champs) {
 			const champsObject: any = {};
-			const champsArray: any[] = [];
 
 			dossier.champs.forEach((champ: any) => {
 				const key = formatAttributeName(champ.label, attributeFormat);
 
-				// Traitement spécial pour les blocs répétables
 				if (champ.__typename === 'RepetitionChamp' && champ.rows) {
 					const transformedRows = champ.rows.map((row: any) => {
 						if (!row.champs) return {};
@@ -1494,52 +1492,37 @@ function transformDossierData(
 						row.champs.forEach((subChamp: any) => {
 							const subKey = formatAttributeName(subChamp.label, attributeFormat);
 							rowObject[subKey] = {
-								id: subChamp.id,
-								label: subChamp.label,
+								...subChamp,
 								type: subChamp.__typename,
 								value: subChamp.stringValue || subChamp.value,
-								stringValue: subChamp.stringValue,
-								...subChamp,
 							};
 						});
 						return rowObject;
 					});
 
 					champsObject[key] = {
-						id: champ.id,
-						label: champ.label,
+						...champ,
 						type: champ.__typename,
 						rows: transformedRows,
-						...champ,
 					};
 				} else {
-					// Objet complet indexé par libellé pour drag & drop fiable
 					champsObject[key] = {
-						id: champ.id,
-						label: champ.label,
+						...champ,
 						type: champ.__typename,
 						value: champ.stringValue || champ.value,
-						stringValue: champ.stringValue,
-						...champ, // Toutes les autres propriétés GraphQL
 					};
 				}
-
-				// Array pour itération si nécessaire
-				champsArray.push(champsObject[key]);
 			});
 
 			transformed.champs = champsObject;
-			transformed.champsArray = champsArray; // Backup array
 		}
 
 		if (dossier.annotations) {
 			const annotationsObject: any = {};
-			const annotationsArray: any[] = [];
 
 			dossier.annotations.forEach((annotation: any) => {
 				const key = formatAttributeName(annotation.label, attributeFormat);
 
-				// Traitement spécial pour les blocs répétables
 				if (annotation.__typename === 'RepetitionChamp' && annotation.rows) {
 					const transformedRows = annotation.rows.map((row: any) => {
 						if (!row.champs) return {};
@@ -1548,42 +1531,29 @@ function transformDossierData(
 						row.champs.forEach((subChamp: any) => {
 							const subKey = formatAttributeName(subChamp.label, attributeFormat);
 							rowObject[subKey] = {
-								id: subChamp.id,
-								label: subChamp.label,
+								...subChamp,
 								type: subChamp.__typename,
 								value: subChamp.stringValue || subChamp.value,
-								stringValue: subChamp.stringValue,
-								...subChamp,
 							};
 						});
 						return rowObject;
 					});
 
 					annotationsObject[key] = {
-						id: annotation.id,
-						label: annotation.label,
+						...annotation,
 						type: annotation.__typename,
 						rows: transformedRows,
-						...annotation,
 					};
 				} else {
-					// Objet complet indexé par libellé pour drag & drop fiable
 					annotationsObject[key] = {
-						id: annotation.id,
-						label: annotation.label,
+						...annotation,
 						type: annotation.__typename,
 						value: annotation.stringValue || annotation.value,
-						stringValue: annotation.stringValue,
-						...annotation, // Toutes les autres propriétés GraphQL
 					};
 				}
-
-				// Array pour itération si nécessaire
-				annotationsArray.push(annotationsObject[key]);
 			});
 
 			transformed.annotations = annotationsObject;
-			transformed.annotationsArray = annotationsArray; // Backup array
 		}
 
 		return transformed;
@@ -1824,6 +1794,30 @@ async function modifierAnnotation(this: IExecuteFunctions, itemIndex: number): P
 	const instructeurIdOrEmail = this.getNodeParameter('instructeurIdOrEmail', itemIndex) as string;
 	const annotationIdOrName = this.getNodeParameter('annotationIdOrName', itemIndex) as string;
 	const annotationValue = this.getNodeParameter('annotationValue', itemIndex) as string;
+
+	// Validation des paramètres obligatoires (null/undefined/vide après évaluation d'expression n8n)
+	const requiredParams: Array<{ name: string; label: string; value: unknown }> = [
+		{ name: 'demarcheNumber', label: 'Numéro de démarche', value: demarcheNumber },
+		{ name: 'dossierNumber', label: 'Numéro de dossier', value: dossierNumber },
+		{ name: 'instructeurIdOrEmail', label: 'Instructeur (ID ou Email)', value: instructeurIdOrEmail },
+		{ name: 'annotationIdOrName', label: 'Annotation (ID ou Nom)', value: annotationIdOrName },
+	];
+	for (const param of requiredParams) {
+		if (param.value === null || param.value === undefined || param.value === '') {
+			throw new NodeOperationError(
+				this.getNode(),
+				`Le paramètre "${param.label}" est requis mais arrive vide (null/undefined). Vérifiez l'expression n8n du champ "${param.name}" dans le nœud appelant : la propriété référencée est probablement absente ou null dans l'item d'entrée.`,
+				{ itemIndex },
+			);
+		}
+	}
+	if (annotationValue === null || annotationValue === undefined) {
+		throw new NodeOperationError(
+			this.getNode(),
+			`Le paramètre "Valeur de l'annotation" est null/undefined. Pour une valeur vide volontaire, utilisez une chaîne vide "". Vérifiez l'expression du champ "annotationValue".`,
+			{ itemIndex },
+		);
+	}
 
 	// Convertir le numéro de dossier en ID GraphQL
 	const dossierId = numberToGraphQLId('Dossier', dossierNumber);
