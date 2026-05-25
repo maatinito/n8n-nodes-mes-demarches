@@ -15,7 +15,7 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 
 ### Fixed
 - **Bug `RepetitionChamp` en mode `complete`** : les rows transformées (hash par label) étaient calculées puis écrasées par les rows brutes GraphQL à cause d'un `...champ` mal placé. Désormais `champs[key].rows[i]` est bien un objet indexé par label de sous-champ (et chaque sous-champ a ses alias `type` et `value`). Les workflows qui consommaient les rows brutes doivent être adaptés.
-- **Null guard sur `modifierAnnotation`** : les paramètres `demarcheNumber`, `dossierNumber`, `instructeurIdOrEmail`, `annotationIdOrName` et `annotationValue` sont validés en début d'opération. Si une expression n8n résout à `null`/`undefined`/chaîne vide, on lève maintenant une `NodeOperationError` claire en français au lieu du `TypeError: Cannot read properties of null (reading 'includes')` opaque.
+- **Null guard sur `modifierAnnotation`** : les paramètres `demarcheNumber`, `dossierNumber`, `instructeurIdOrEmail` et `annotationIdOrName` sont validés en début d'opération (rejet si `null`/`undefined`/chaîne vide). `annotationValue` est validé séparément (rejet si `null`/`undefined` uniquement — une chaîne vide reste autorisée pour effacer la valeur d'annotation). On lève maintenant une `NodeOperationError` claire en français au lieu du `TypeError: Cannot read properties of null (reading 'includes')` opaque.
 
 ### Migration
 - Si un workflow itérait sur `$json.champsArray` ou `$json.annotationsArray` : remplacer par `Object.values($json.champs)` / `Object.values($json.annotations)`.
@@ -130,6 +130,9 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 - Synchronisation intelligente avec état persistant
 - Support des formats simplifié et complet
 
+[0.8.0]: https://github.com/maatinito/n8n-nodes-mes-demarches/compare/v0.7.1...v0.8.0
+[0.7.1]: https://github.com/maatinito/n8n-nodes-mes-demarches/compare/v0.7.0...v0.7.1
+[0.7.0]: https://github.com/maatinito/n8n-nodes-mes-demarches/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/maatinito/n8n-nodes-mes-demarches/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/maatinito/n8n-nodes-mes-demarches/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/maatinito/n8n-nodes-mes-demarches/compare/v0.5.0...v0.5.1
